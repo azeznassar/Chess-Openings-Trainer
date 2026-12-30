@@ -23,6 +23,18 @@ const BOTS=[['Pebble · beginner',0,1,.35],['Nettle · casual',0,3,.1],['Magpie 
 let db={prog:{},set:{}};
 try{const d=JSON.parse(localStorage.getItem('bookmove1'));if(d&&d.prog)db=d}catch(e){}
 const set=Object.assign({lvl:1,sty:'book',show:true,evs:true,snd:true},db.set);
+// Per line: s started, l learned, m mastered, n review step, due local day number of the next review.
+const GAP=[1,3,7,14,30,60], day=()=>Math.floor((Date.now()-new Date().getTimezoneOffset()*6e4)/864e5);
+for(const p of Object.values(db.prog))if(p.m){p.l=1;if(p.due==null){p.n=0;p.due=day()+1}} // progress saved by earlier versions
+const P=l=>db.prog[l.id]||{};
+const STAGE=['New','Learning','Learned','Mastered'];
+const lineStage=l=>{const p=P(l);return p.m?3:p.l?2:p.s||p.d?1:0};
+function stat(o){const a=o.lines.map(lineStage),n=a.length,l=a.filter(x=>x>1).length,m=a.filter(x=>x>2).length;
+  return{n,l,m,st:m===n?3:l===n?2:a.some(x=>x)?1:0,f:a.reduce((t,x)=>t+(x>1?1:x?.3:0),0)/n}}
+const dueLines=()=>OPENINGS.flatMap(o=>o.lines.map((l,li)=>({o,li,p:P(l)}))).filter(x=>x.p.m&&x.p.due<=day()).sort((a,b)=>a.p.due-b.p.due);
+const when=d=>{const n=d-day();return n<=0?'today':n===1?'tomorrow':`in ${n} days`};
+const TICK='<path d="M7 12.500l3.500 3.500L17 9" fill="none" stroke="#0f2f30" stroke-width="2.600" stroke-linecap="round" stroke-linejoin="round"/>';
+const badge=(st,f=.3)=>`<svg class="bdg" viewBox="0 0 24 24" aria-hidden="true">${st>1?`<circle cx="12" cy="12" r="11" fill="${st>2?'#ffc93c':'#63cfa6'}"/>${TICK}`:`<circle cx="12" cy="12" r="9" fill="none" stroke="currentColor" stroke-width="2.500" opacity=".35"/>${st?`<circle cx="12" cy="12" r="9" fill="none" stroke="#3fae86" stroke-width="3.500" pathLength="100" stroke-dasharray="${Math.max(12,f*100)} 100" transform="rotate(-90 12 12)"/>`:''}`}</svg>`;
 const save=()=>{db.set=set;try{localStorage.setItem('bookmove1',JSON.stringify(db))}catch(e){}};
 
 // ---------- engine: Stockfish in a worker, with a tiny fallback ----------
@@ -73,11 +85,13 @@ const exp=()=>S.mode==='play'?null:L().mv[S.h.length];
 const bookAt=()=>{const b=S.o.book[pkey(S.g.fen())]||[];return[...b].sort((a,c)=>(c.li===S.li)-(a.li===S.li))};
 
 function open(o,li=0,mode=S.mode,keep){
+  if(!keep)S.rev=null;
   S.o=o;S.li=Math.min(li,o.lines.length-1);S.mode=mode;S.side=o.side;S.flip=S.side==='b';
   begin();
   if(location.hash.slice(1)!==o.id){try{history.replaceState(null,'','#'+o.id)}catch(e){location.hash=o.id}}
 }
 function begin(sans=[]){
+  S.won=null;
   S.tok++;clearQ();S.g=new Chess();S.h=[];S.miss=S.tries=0;S.over=null;S.ev=null;S.reveal=false;S.think=false;S.left=false;S.done=false;$('promo').hidden=true;
   for(const s of sans)push(s,true);
   S.view=S.h.length;S.sel=null;S.adv=null;S.msg=null;head();turn();
@@ -147,7 +161,7 @@ function tryMove(from,to,promotion){
       S.msg={t:m.san+' is legal, but not the book move',p:reveal?`This line plays ${e.san}. ${e.note}`:'Try once more. Think about the plan of this opening.'};
       draw();const el=$('sq').querySelector(`[data-s=${to}]`);el.classList.add('bad');setTimeout(()=>el.classList.remove('bad'),450);
       return true}
-    S.msg=null;push(m.san);turn();return true}
+    S.msg=null;const p=db.prog[L().id]=db.prog[L().id]||{};if(!p.s){p.s=1;save();list();lines()}push(m.san);turn();return true}
   const bk=S.adv&&S.adv.kind==='book'?S.adv:null,pre=S.pre,tok=S.tok;
   S.msg=null;const e=push(m.san);
   if(bk&&!e.book)S.msg={t:'You left the book with '+e.san,p:`The opening plays ${bk.san}. ${bk.note||''} Take it back, or play on from here.`};
@@ -161,10 +175,19 @@ function tryMove(from,to,promotion){
   turn();return true;
 }
 function finish(){
-  if(S.done)return;S.done=true;const p=db.prog[L().id]=db.prog[L().id]||{};
-  if(S.mode==='learn')p.l=1;else{p.d=(p.d||0)+1;if(!S.miss)p.m=1}
+  if(S.done)return;S.done=true;const p=db.prog[L().id]=db.prog[L().id]||{},was=stat(S.o).st,wl=lineStage(L());
+  p.s=p.l=1;
+  if(S.mode==='drill'){p.d=(p.d||0)+1;
+    if(!S.miss){ // a clean run on or after its review day moves the line to a longer gap
+      if(!p.m){p.m=1;p.n=0;p.due=day()+GAP[0]}
+      else if(p.due<=day()){p.n=Math.min((p.n||0)+1,GAP.length-1);p.due=day()+GAP[p.n]}
+    }else if(p.m){p.n=0;p.due=day()+GAP[0]}}
+  const now=stat(S.o).st;S.won={line:lineStage(L())>wl?lineStage(L()):0,open:now>was&&now>1?now:0};
+  if(S.rev)S.rev=S.rev.filter(id=>id!==L().id);
   save();list();lines();beep('w');
 }
+const findLine=id=>{for(const o of OPENINGS){const li=o.lines.findIndex(l=>l.id===id);if(li>=0)return[o,li]}};
+function review(){S.rev=S.rev&&S.rev.length?S.rev:dueLines().map(x=>x.o.lines[x.li].id);const f=S.rev.length&&findLine(S.rev[0]);if(!f){S.rev=null;list();return}$('lib').classList.remove('open');open(f[0],f[1],'drill',true)}
 function takeBack(){
   let n=S.h.length;if(!n)return;
   if(S.h[n-1].color!==S.side)n--;n--; // back to the player's previous decision
@@ -231,9 +254,12 @@ function coach(){
     h+=`<div class="acts">${B('live','Back to the game',1)}</div>`;
   }else if(S.over){h=`<h3>${END[S.over][0]}</h3><p>${END[S.over][1]}</p><div class="acts">${B('re','Play again',1)}${B('learn','Review the line')}</div>`}
   else if(S.done){
-    const d=S.mode==='drill',end=S.g.game_over();
-    h=`<h3>${d?(S.miss?'Line finished':'Perfect recall'):'You know the moves'}</h3>${lastM&&lastM.note?`<p><b>${esc(lastM.san)}</b> ${esc(lastM.note)}</p>`:''}<p>${d?(S.miss?`${S.miss} ${S.miss===1?'miss':'misses'}. Run it again until it is clean.`:'No misses. This line is mastered.'):'Now play it from memory, or carry on against the bot.'}</p>
-    <div class="acts">${d?(S.miss?B('re','Drill again',1):S.li<S.o.lines.length-1?B('next','Next variation',1):''):B('drill','Drill it',1)}${end?'':B('on','Play on from here')}${!d&&S.li<S.o.lines.length-1?B('next','Next variation'):''}</div>`;
+    const d=S.mode==='drill',end=S.g.game_over(),w=S.won||{},t=stat(S.o),p=P(L()),more=S.li<S.o.lines.length-1,rv=S.rev;
+    const ttl=w.open?`${esc(S.o.name)} ${w.open>2?'mastered':'learned'}`:d?(S.miss?'Line finished':w.line>2?'Line mastered':'Perfect recall'):w.line?'Line learned':'You know the moves';
+    const next=p.m?` Back for review ${when(p.due)}.`:'';
+    h=`<div class="win">${badge(w.open||(d&&S.miss?1:lineStage(L())),.6)}<h3>${ttl}</h3></div>${lastM&&lastM.note&&!w.open?`<p><b>${esc(lastM.san)}</b> ${esc(lastM.note)}</p>`:''}
+    <p>${w.open?(w.open>2?`Every variation drilled with no misses.${next}`:'Every variation learned. Drill them with no misses to master it.'):d?(S.miss?`${S.miss} ${S.miss===1?'miss':'misses'}. ${p.m?next:'A run with no misses masters this line.'}`:`No misses.${next}`):`${t.l} of ${t.n} variations learned. Drill it with no misses to master it.`}</p>
+    <div class="acts">${rv?(rv.length?B('review',`Next review (${rv.length} left)`,1):B('lib','Reviews done. Pick an opening',1)):d?(S.miss?B('re','Drill again',1):more?B('next','Next variation',1):''):B('drill','Drill it',1)}${rv&&S.miss?B('re','Drill again'):''}${end||rv?'':B('on','Play on from here')}${!d&&more?B('next','Next variation'):''}</div>`;
   }else{
     const o=lastM&&lastM.color!==S.side?lastM:null;
     if(S.msg){no=true;h=`<h3>${esc(S.msg.t)}</h3><p>${esc(S.msg.p)}</p>`;if(S.mode==='play')h+=`<div class="acts">${B('undo','Take back',1)}${B('ok','Play on')}</div>`}
@@ -242,7 +268,7 @@ function coach(){
       if(!mine())h+=lastM?`<h3>${esc(lastM.san)}${lastM.book?', book move':''}</h3><p>${esc(lastM.note||'Waiting for the reply.')}</p>`:`<h3>White starts</h3><p>${esc(S.o.about)}</p>`;
       else{const a=S.adv,see=a&&(S.mode!=='play'||set.show||S.reveal);
         if(see)h+=`<h3>${a.kind==='engine'?'Engine hint: ':'Play '}<span class="mv">${esc(a.san)}</span></h3><p>${esc(a.kind==='setup'?'The bot left the book, but your setup still works. This is the next piece of it, and the engine agrees it is safe.':a.kind==='engine'?'The strongest move the engine sees here.':a.note||'The book reply.')}</p>`;
-        else if(S.mode==='drill')h+=`<h3>What comes next?</h3><p>Play the book move from memory. Two misses and I will show you.</p>`;
+        else if(S.mode==='drill')h+=`<h3>${S.rev?'Review: what comes next?':'What comes next?'}</h3><p>Play the book move from memory. Two misses and I will show you.</p>`;
         else if(a)h+=`<h3>Still in the book</h3><p>There is a known move here. Tap Hint if you want to see it.</p>`;
         else h+=`<h3>Out of the book</h3><p>You are on your own now. Keep the plan in mind: ${esc(S.o.ideas[S.h.length%S.o.ideas.length])}.</p>`}
     }
@@ -254,8 +280,11 @@ function moves(){
     h+=`<button data-i="${i+1}" class="${S.mode==='play'&&m.book?'bk':''}" aria-current="${S.view===i+1}">${esc(m.san)}${m.q?` <em>${m.q}</em>`:''}</button>`});
   $('mvs').innerHTML=h;$('mvs').classList.toggle('short',S.mode==='play');if(live())$('mvs').scrollTop=1e5;
 }
-const mark=l=>{const p=db.prog[l.id]||{};return p.m?'m':p.l?'l':''};
-function lines(){$('ln').innerHTML=S.o.lines.map((l,i)=>`<option value="${i}">${esc(l.n)}${({m:' (mastered)',l:' (learned)'})[mark(l)]||''}</option>`).join('');$('ln').value=S.li}
+function lines(){
+  $('ln').innerHTML=S.o.lines.map((l,i)=>`<option value="${i}">${esc(l.n)}${lineStage(l)?' · '+STAGE[lineStage(l)]:''}</option>`).join('');$('ln').value=S.li;
+  const t=stat(S.o),c=t.st===3?'Mastered':t.st===2?`Learned · ${t.m} of ${t.n} mastered`:t.st?`Learning · ${t.l} of ${t.n} learned`:'New · not started yet';
+  $('stg').innerHTML=badge(t.st,t.f)+`<span>${c}</span>`;
+}
 function head(){
   const o=S.o;$('nm').textContent=o.name;$('meta').textContent=`${cap(o.side)} · ${o.eco} · ${o.level} · ${o.tag}`;lines();
   for(const b of $('modes').children)b.setAttribute('aria-pressed',b.dataset.v===S.mode);
@@ -267,10 +296,16 @@ let sf='';
 function list(){
   const q=$('q').value.trim().toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[’']/g,'');
   const nz=s=>s.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[’']/g,'');
-  const hit=o=>(!sf||o.side===sf)&&(!q||nz([o.name,o.eco,o.tag,o.level,...o.lines.map(l=>l.n)].join(' ')).includes(q));
-  const it=o=>`<button data-o="${o.id}" aria-current="${o===S.o}"><i class="disc ${o.side}"></i><span>${esc(o.name)}</span><span class="pips" title="${o.lines.length} variations">${o.lines.map(l=>`<i class="${mark(l)}"></i>`).join('')}</span></button>`;
+  const pf=$('pf').value,hit=o=>(!sf||o.side===sf)&&(!pf||stat(o).st===+pf-1)&&(!q||nz([o.name,o.eco,o.tag,o.level,...o.lines.map(l=>l.n)].join(' ')).includes(q));
+  const it=o=>{const t=stat(o),due=o.lines.some(l=>P(l).m&&P(l).due<=day());
+    return`<button data-o="${o.id}" aria-current="${o===S.o}">${badge(t.st,t.f)}<span>${esc(o.name)}${t.st?`<small>${STAGE[t.st]}${t.st<3?`, ${t.st>1?t.m:t.l} of ${t.n}${t.st>1?' mastered':''}`:''}</small>`:''}</span>${due?'<em>Review</em>':''}</button>`};
   const grp=(t,s)=>{const a=OPENINGS.filter(o=>o.side===s&&hit(o));return a.length?`<h2>${t}</h2>${a.map(it).join('')}`:''};
-  const top=$('list').scrollTop;$('list').innerHTML=grp('Play as White','w')+grp('Play as Black','b')||'<p id="none">No opening matches that. Try “gambit” or “Sicilian”.</p>';$('list').scrollTop=top;
+  const top=$('list').scrollTop;$('list').innerHTML=grp('Play as White','w')+grp('Play as Black','b')||'<p id="none">Nothing here yet. Try another search or progress filter.</p>';summary();$('list').scrollTop=top;
+}
+function summary(){
+  const a=OPENINGS.map(o=>stat(o).st),N=a.length,l=a.filter(x=>x>1).length,m=a.filter(x=>x>2).length,d=dueLines().length,ms=OPENINGS.flatMap(o=>o.lines).map(P).filter(p=>p.m);
+  $('tot').innerHTML=`<p><b>${l} of ${N}</b> learned${m?`, <b>${m}</b> mastered`:''}</p><div class="tb" role="img" aria-label="${l} of ${N} learned, ${m} mastered"><i style="width:${m/N*100}%;background:var(--next)"></i><i style="width:${(l-m)/N*100}%;background:#63cfa6"></i></div>`+
+   (d?`<button class="go" id="rv">Review ${d} ${d===1?'line':'lines'} due</button>`:`<p class="nx2">${ms.length?`No reviews today. Next one ${when(Math.min(...ms.map(p=>p.due)))}.`:'Master a line in Drill and it will come back here for review.'}</p>`);
 }
 function promo(from,to){
   const p=$('promo');p.innerHTML='qrbn'.split('').map(t=>`<button data-p="${t}" aria-label="${PN[t]}">${pic(S.side+t)}</button>`).join('');p.hidden=false;p.firstChild.focus();
@@ -321,7 +356,7 @@ $('n0').onclick=()=>go(0);$('n1').onclick=()=>go(S.view-1);$('n2').onclick=()=>g
 $('flip').onclick=()=>{S.flip=!S.flip;draw()};
 const sndUI=()=>{$('snd').setAttribute('aria-pressed',set.snd);$('snd').querySelector('.on').style.opacity=set.snd?1:0};
 $('snd').onclick=()=>{set.snd=!set.snd;save();sndUI();beep('m')};
-const mode=m=>{S.mode=m;S.side=S.o.side;S.flip=S.side==='b';begin()};
+const mode=m=>{S.rev=null;S.mode=m;S.side=S.o.side;S.flip=S.side==='b';begin()};
 $('modes').onclick=e=>{const b=e.target.closest('button');if(b)mode(b.dataset.v)};
 $('ln').onchange=e=>open(S.o,+e.target.value);
 $('re').onclick=()=>begin();$('undo').onclick=takeBack;
@@ -331,11 +366,12 @@ $('hint').onclick=()=>{
   draw()};
 $('mvs').onclick=e=>{const b=e.target.closest('button');if(b)go(+b.dataset.i)};
 $('coach').onclick=e=>{const b=e.target.closest('button');if(!b)return;const a=b.dataset.a;
-  if(a==='live')go(1e9);else if(a==='re')begin();else if(a==='undo')takeBack();else if(a==='ok'){S.msg=null;draw()}
+  if(a==='live')go(1e9);else if(a==='review')review();else if(a==='lib'){S.rev=null;if(innerWidth<1100){$('lib').classList.add('open');$('shut').focus()}else $('q').focus()}else if(a==='re')begin();else if(a==='undo')takeBack();else if(a==='ok'){S.msg=null;draw()}
   else if(a==='learn'||a==='drill')mode(a);else if(a==='next')open(S.o,S.li+1,'learn');
-  else if(a==='on'){const s=S.h.map(x=>x.san);S.mode='play';begin(s)}};
+  else if(a==='on'){const s=S.h.map(x=>x.san);S.rev=null;S.mode='play';begin(s)}};
 $('list').onclick=e=>{const b=e.target.closest('button');if(!b)return;$('lib').classList.remove('open');open(OPENINGS.find(o=>o.id===b.dataset.o),0)};
-$('q').oninput=list;
+$('q').oninput=list;$('pf').onchange=list;$('tot').onclick=e=>{if(e.target.closest('#rv')){S.rev=null;review()}};
+document.addEventListener('visibilitychange',()=>{if(!document.hidden)list()}); // a new day may bring reviews
 $('sidef').onclick=e=>{const b=e.target.closest('button');if(!b)return;sf=b.dataset.v;for(const x of $('sidef').children)x.setAttribute('aria-pressed',x===b);list()};
 $('open').onclick=()=>{$('lib').classList.add('open');$('shut').focus()};$('shut').onclick=()=>{$('lib').classList.remove('open');$('open').focus()};
 $('mid').addEventListener('click',()=>$('lib').classList.remove('open'));$('side').addEventListener('click',e=>{if(e.target.id!=='open')$('lib').classList.remove('open')});
@@ -349,10 +385,10 @@ sndUI();
 const byHash=()=>OPENINGS.find(o=>o.id===location.hash.slice(1));
 addEventListener('hashchange',()=>{const o=byHash();if(o&&o!==S.o)open(o)});
 const hot=window.claude?.hot;
-hot?.snapshot?.(()=>({o:S.o.id,li:S.li,mode:S.mode,side:S.side,h:S.h.map(x=>x.san),miss:S.miss}));
+hot?.snapshot?.(()=>({o:S.o.id,li:S.li,mode:S.mode,side:S.side,h:S.h.map(x=>x.san),miss:S.miss,rev:S.rev}));
 const start=d=>{
   const o=d&&OPENINGS.find(x=>x.id===d.o);
-  if(o&&o.lines[d.li]){S.o=o;S.li=d.li;S.mode=d.mode;S.side=d.side;S.flip=d.side==='b';begin(d.h||[]);S.miss=d.miss||0;draw()}
+  if(o&&o.lines[d.li]){S.o=o;S.li=d.li;S.mode=d.mode;S.side=d.side;S.flip=d.side==='b';S.rev=d.rev||null;begin(d.h||[]);S.miss=d.miss||0;draw()}
   else open(byHash()||OPENINGS[0],0,'learn');
 };
 hot?.ready?hot.ready(start):start(hot?.data);

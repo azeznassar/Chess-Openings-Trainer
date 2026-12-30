@@ -12,6 +12,8 @@ https://azeznassar.github.io/Chess-Openings-Trainer/
 - **Coaching notes** that explain why each of your moves is played
 - **Six bots**, from beginner to full-strength Stockfish 10
 - **Setup advice** when the bot leaves the book in system openings such as the London and the Cow
+- **Progress tracking** with ticks for learned and mastered openings, and an overall progress bar
+- **Daily review** that brings mastered lines back at growing intervals
 - **Move feedback** in bot games: inaccuracies, mistakes and blunders, plus an evaluation bar
 - Drag or click to move, take back, flip the board, step through moves, and search the opening list
 - Works on desktop and mobile, with progress saved in your browser
@@ -39,6 +41,19 @@ Play the opening in a real game. The bot can follow the book or sometimes surpri
 ### On a phone
 
 <img src="screenshots/mobile.png" alt="The trainer on a phone" width="300">
+
+## Progress and review
+
+| Stage | Icon | How you get there |
+| --- | --- | --- |
+| New | Empty ring | Not started |
+| Learning | Part-filled ring | You have started, but not finished every variation |
+| Learned | Green tick | Every variation played through to the end |
+| Mastered | Gold tick | Every variation drilled with no misses |
+
+Mastered lines come back for review after 1, 3, 7, 14, 30 and then 60 days. A clean run on or after the review day moves a line to the next gap, and a miss brings it back tomorrow.
+
+Progress is stored in the browser's local storage, so it stays on one device.
 
 ## Project structure
 
