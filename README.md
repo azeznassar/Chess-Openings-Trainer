@@ -14,6 +14,13 @@ https://azeznassar.github.io/Chess-Openings-Trainer/
 - **Setup advice** when the bot leaves the book in system openings such as the London and the Cow
 - **Progress tracking** with ticks for learned and mastered openings, and an overall progress bar
 - **Daily review** that brings mastered lines back at growing intervals
+- **Opening explorer** that shows how the openings and their variations branch
+- **Spoken coaching** that reads the notes aloud, with a choice of voice and speed
+- **Random opening** button that picks one you haven't started
+- **Installable**, and works offline after the first visit
+- **Practice streak** with the last seven days at a glance
+- **Six board colours**
+- **Export and import** to back up your progress or move it to another device
 - **Move feedback** in bot games: inaccuracies, mistakes and blunders, plus an evaluation bar
 - Drag or click to move, take back, flip the board, step through moves, and search the opening list
 - Works on desktop and mobile, with progress saved in your browser
@@ -38,6 +45,18 @@ Play the opening in a real game. The bot can follow the book or sometimes surpri
 
 ![Playing the Cow against a bot](screenshots/play-bot.png)
 
+### Explore
+
+Play any move to see which openings it leads to, or click through the tree of the opening you have selected.
+
+![Exploring how the openings branch](screenshots/explore.png)
+
+### Board colours
+
+Pick from six board colours with the **Board** button.
+
+![Choosing a board colour](screenshots/board-colours.png)
+
 ### On a phone
 
 <img src="screenshots/mobile.png" alt="The trainer on a phone" width="300">
@@ -53,7 +72,14 @@ Play the opening in a real game. The bot can follow the book or sometimes surpri
 
 Mastered lines come back for review after 1, 3, 7, 14, 30 and then 60 days. A clean run on or after the review day moves a line to the next gap, and a miss brings it back tomorrow.
 
-Progress is stored in the browser's local storage, so it stays on one device.
+Finishing a line, playing ten moves against the bot or finishing a bot game counts as a day of practice for your streak.
+
+Progress is stored in the browser's local storage. Use **Backup** under the openings list to export it and import it on another device. Importing merges the two, keeping whichever is further along for each line.
+
+## Install it as an app
+
+- **Chrome or Edge:** open the site and choose **Install app** under the openings list.
+- **iPhone or iPad:** open the site in Safari, tap Share, then **Add to Home Screen**.
 
 ## Project structure
 
@@ -63,6 +89,10 @@ Progress is stored in the browser's local storage, so it stays on one device.
 | `app.js` | Board, training modes, bot and saved progress |
 | `openings.js` | The opening book and coaching notes |
 | `stockfish.js` | Chess engine, run in a web worker |
+| `chess.js` | Chess rules and move validation |
+| `sw.js` | Service worker that makes the app work offline |
+| `manifest.webmanifest` | App name, colours and icons for installing |
+| `icons/`, `fonts/` | App icons and the bundled Rubik font |
 | `screenshots/` | Images used in this README |
 | `licenses/` | Licence texts for bundled and loaded libraries |
 
@@ -90,7 +120,7 @@ Nf3|Why you play this one.`},
 
 - Engine: [stockfish.js](https://github.com/niklasf/stockfish.js) (Stockfish 10), GPL-3.0
 - Rules and move validation: [chess.js](https://github.com/jhlywa/chess.js) 0.10.3, BSD-2-Clause
-- Chess pieces: [Cburnett and Rfc1394](https://commons.wikimedia.org/wiki/Category:SVG_chess_pieces/Standard), CC BY-SA 3.0, via [cm-chessboard](https://github.com/shaack/cm-chessboard)
+- Chess pieces and app icon: [Cburnett and Rfc1394](https://commons.wikimedia.org/wiki/Category:SVG_chess_pieces/Standard), CC BY-SA 3.0, via [cm-chessboard](https://github.com/shaack/cm-chessboard)
 - Font: [Rubik](https://fonts.google.com/specimen/Rubik), SIL Open Font License
 
 This is an independent project and is not affiliated with any chess site.
