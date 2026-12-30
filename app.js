@@ -494,6 +494,9 @@ const pack=()=>{const d=new Date(),z=n=>String(n).padStart(2,'0'),on=`${d.getFul
 function merge(text){ // keeps the further-along record for each line; anything unknown or malformed is dropped
   let d;try{d=JSON.parse(text)}catch(e){return say('That is not a progress backup. Nothing was changed.',1)}
   if(!d||typeof d.prog!=='object'||!d.prog)return say('That is not a progress backup. Nothing was changed.',1);
+  add(d);
+}
+function add(d){
   let seen=0,up=0;
   for(const o of OPENINGS)for(const l of o.lines){
     const q=Object.hasOwn(d.prog,l.id)&&d.prog[l.id];if(!q||typeof q!=='object')continue;seen++;
@@ -502,13 +505,14 @@ function merge(text){ // keeps the further-along record for each line; anything 
     const c={...a};if(a.s||b.s)c.s=1;if(a.l||b.l)c.l=1;if(b.d>(a.d||0))c.d=b.d;
     if(b.m&&(!a.m||b.due>a.due)){c.m=1;c.n=b.n;c.due=b.due}
     if(JSON.stringify(c)!==before){db.prog[l.id]=c;up++}}
-  const t=day(),old=new Set(db.days),add=(Array.isArray(d.days)?d.days:[]).filter(x=>Number.isInteger(x)&&x<=t&&x>t-1000&&!old.has(x));
-  if(add.length){db.days=[...new Set([...db.days,...add])].sort((a,b)=>a-b);seen++}
-  save();list();lines();draw();
-  if(add.length&&!up)return say('Imported. Your practice days were updated.');
-  say(!seen?'No openings from this app were found in that file.':up?`Imported. ${up} ${up===1?'line':'lines'} updated, and nothing you already had was lost.`:'You already have everything in that backup.',!seen);
+  const t=day(),old=new Set(db.days),nd=(Array.isArray(d.days)?d.days:[]).filter(x=>Number.isInteger(x)&&x<=t&&x>t-1000&&!old.has(x));
+  if(nd.length){db.days=[...new Set([...db.days,...nd])].sort((a,b)=>a-b);seen++}
+  save();list();lines();draw();showCode();
+  if(nd.length&&!up)return say('Added. Your practice days were updated.');
+  say(!seen?'No progress for this app was found there.':up?`Added. ${up} ${up===1?'line':'lines'} updated, and nothing you already had was lost.`:'You already have all of that progress here.',!seen);
 }
-$('bkup').onclick=()=>{const n=lineCount();say(n?`${n} ${n===1?'line':'lines'} learned in this browser.`:'Nothing learned in this browser yet.');$('btx').value='';$('dlg').showModal()};
+$('bkup').onclick=()=>{const n=lineCount();say(n?`${n} ${n===1?'line':'lines'} learned in this browser.`:'Nothing learned in this browser yet.');$('btx').value='';showCode();$('dlg').showModal()};
+$('dlg').onclose=stopCam;
 $('bcl').onclick=()=>$('dlg').close();$('dlg').onclick=e=>{if(e.target===$('dlg'))$('dlg').close()};
 $('bdl').onclick=async()=>{const f=pack();
   if(dl){try{await dl.save({filename:f.name,data:f.text});say('Backup saved.')}catch(e){say('The download did not go through. Use Copy as text instead.',1)}return}
@@ -516,6 +520,61 @@ $('bdl').onclick=async()=>{const f=pack();
 $('bcp').onclick=async()=>{const t=pack().text;try{await navigator.clipboard.writeText(t);say('Copied. Paste it into Import on your other device.')}catch(e){$('btx').value=t;$('btx').focus();$('btx').select();say('Copy the selected text below.')}};
 $('bfi').onchange=async e=>{const f=e.target.files[0];e.target.value='';if(f)f.size>2e6?say('That file is too large to be a backup.',1):merge(await f.text())};
 $('bim').onclick=()=>{const t=$('btx').value.trim();t?merge(t):say('Paste a backup first, or choose a file.',1)};
+
+// ---------- QR code sync ----------
+// The code holds a link with the progress packed into it: nothing is uploaded anywhere.
+// Bytes: version, current streak (2), its last day (2), then per line: id hash (2), stage and review step (1), due day (2, mastered only), then a checksum.
+const SITE='https://azeznassar.github.io/Chess-Openings-Trainer/';
+const h16=t=>{let h=0x811c9dc5;for(const c of new TextEncoder().encode(t))h=Math.imul(h^c,0x01000193)>>>0;return(h>>>16^h)&0xffff};
+const LINES=OPENINGS.flatMap(o=>o.lines),IDS=new Map(LINES.map(l=>[h16(l.id),l.id]));
+const sum=a=>a.reduce((t,b)=>(t*31+b)&0xff,7);
+function encode(){
+  const b=[1],p2=v=>b.push(v>>8&255,v&255),n=streak(),t=day();p2(n);p2(n?(db.days.includes(t)?t:t-1):0);
+  for(const l of LINES){const st=lineStage(l),p=P(l);if(!st)continue;p2(h16(l.id));b.push(st|(p.n||0)<<2);if(st===3)p2(p.due)}
+  b.push(sum(b));return btoa(String.fromCharCode(...b)).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'')}
+function decode(t){ // null when this is not one of our codes
+  const m=/#sync=([\w-]+)$/.exec(String(t).trim());if(!m)return null;
+  try{const b=[...atob(m[1].replace(/-/g,'+').replace(/_/g,'/'))].map(c=>c.charCodeAt(0));if(b.pop()!==sum(b)||b[0]!==1)return null;
+    let i=1;const g2=()=>{if(i+2>b.length)throw 0;i+=2;return b[i-2]<<8|b[i-1]},n=Math.min(g2(),1000),last=g2(),prog={};
+    while(i<b.length){const id=IDS.get(g2()),x=b[i++],st=x&3,due=st===3?g2():0;if(id)prog[id]={s:1,l:st>1?1:0,m:st>2?1:0,n:x>>2,...(st>2?{due}:{})}}
+    return{prog,days:Array.from({length:n},(_,k)=>last-k)}}catch(e){return null}}
+const link=()=>(inClaude||!/^http/.test(location.protocol)?SITE:location.origin+location.pathname)+'#sync='+encode();
+function showCode(){
+  const any=LINES.some(l=>lineStage(l));$('qrw').hidden=!any;$('qr0').hidden=any;if(!any)return;
+  const q=qrcode(0,'L');q.addData(link());q.make();const n=q.getModuleCount();let d='';
+  for(let y=0;y<n;y++)for(let x=0;x<n;x++)if(q.isDark(y,x))d+=`M${x+4} ${y+4}h1v1h-1z`;
+  $('qr').innerHTML=`<svg viewBox="0 0 ${n+8} ${n+8}" shape-rendering="crispEdges" role="img" aria-label="QR code holding your progress"><rect width="100%" height="100%" fill="#fff"/><path d="${d}" fill="#000"/></svg>`;
+}
+$('qcp').onclick=async()=>{const t=link();try{await navigator.clipboard.writeText(t);say('Link copied. Open it on your other device.')}catch(e){$('dmore').open=true;$('btx').value=t;$('btx').select();say('Copy the selected link below.')}};
+let cam=null,camId=0;
+function stopCam(){camId++;if(cam){cam.getTracks().forEach(t=>t.stop());cam=null}$('vid').srcObject=null;$('camw').hidden=true;$('qsc').textContent='Scan a code'}
+let qrLib;const reader=()=>qrLib=qrLib||new Promise((ok,no)=>{if(window.jsQR)return ok();const e=document.createElement('script');e.src='jsqr.js';e.onload=ok;e.onerror=()=>{qrLib=null;no()};document.head.append(e)});
+const cv=document.createElement('canvas'),cx=cv.getContext('2d',{willReadFrequently:true});
+function look(src,w,h,max){const k=Math.min(1,max/Math.max(w,h));cv.width=Math.round(w*k);cv.height=Math.round(h*k);cx.drawImage(src,0,0,cv.width,cv.height);
+  const r=jsQR(cx.getImageData(0,0,cv.width,cv.height).data,cv.width,cv.height);return r&&r.data}
+$('qsc').onclick=async()=>{
+  if(cam)return stopCam();const id=++camId;
+  if(!navigator.mediaDevices?.getUserMedia)return say('There is no camera access here. Choose a photo of the code instead.',1);
+  try{await reader();const s=await navigator.mediaDevices.getUserMedia({video:{facingMode:'environment',width:{ideal:1280}}});
+    if(id!==camId||!$('dlg').open){s.getTracks().forEach(t=>t.stop());return}
+    cam=s;$('camw').hidden=false;$('qsc').textContent='Stop camera';const v=$('vid');v.srcObject=s;await v.play();say('Point the camera at the code on your other device.');$('camw').scrollIntoView({block:'nearest'});
+    const tick=()=>{if(id!==camId)return;const t=v.videoWidth&&look(v,v.videoWidth,v.videoHeight,960);
+      if(t){const d=decode(t);if(d){stopCam();beep('w');add(d);$('dlg').scrollTop=0;return}say('That code is not from this app.',1)}
+      setTimeout(tick,140)};tick();
+  }catch(e){stopCam();say(e&&e.name==='NotFoundError'?'No camera was found. Choose a photo of the code instead.':'The camera is not available here. Choose a photo of the code instead.',1)}};
+$('qph').onchange=async e=>{const f=e.target.files[0];e.target.value='';if(!f)return;stopCam();
+  try{await reader();const b=await createImageBitmap(f);let t=null;for(const m of[1000,1800,600])if(t=look(b,b.width,b.height,m))break;
+    const d=t&&decode(t);d?add(d):say(t?'That code is not from this app.':'No code was found in that photo. Try a sharper one, filled by the code.',1)}catch(x){say('That photo could not be read.',1)}};
+addEventListener('pagehide',stopCam);
+// a scanned link opens the app here: ask before adding, since anyone could send one
+function fromLink(){
+  if(!location.hash.startsWith('#sync='))return false;const d=decode(location.hash);
+  try{history.replaceState(null,'',location.pathname+location.search+'#'+S.o.id)}catch(e){}
+  if(!d){showCode();say('That sync link is incomplete. Try scanning the code again.',1);$('dlg').showModal();return true}
+  const v=Object.values(d.prog),l=v.filter(p=>p.l).length,m=v.filter(p=>p.m).length;
+  $('stx').textContent=`It has ${l} learned ${l===1?'line':'lines'}${m?`, ${m} of them mastered`:''}. It will be combined with what is already here, and nothing here is lost.`;
+  $('sok').onclick=()=>{$('sdl').close();showCode();$('dlg').showModal();add(d)};$('sdl').showModal();return true}
+$('sno').onclick=()=>$('sdl').close();
 
 // ---------- install as an app (own website only, not inside Claude) ----------
 if(!inClaude&&'serviceWorker'in navigator&&document.querySelector('link[rel=manifest]')){
@@ -530,13 +589,15 @@ if(!inClaude&&'serviceWorker'in navigator&&document.querySelector('link[rel=mani
 
 // ---------- start, and keep the game through page updates ----------
 const byHash=()=>OPENINGS.find(o=>o.id===location.hash.slice(1));
-addEventListener('hashchange',()=>{const o=byHash();if(o&&o!==S.o)open(o)});
+addEventListener('hashchange',()=>{const o=byHash();if(o&&o!==S.o)open(o);else fromLink()});
 const hot=window.claude?.hot;
 hot?.snapshot?.(()=>({o:S.o.id,li:S.li,mode:S.mode,side:S.side,h:S.h.map(x=>x.san),miss:S.miss,rev:S.rev}));
 const start=d=>{
+  const sync=location.hash.startsWith('#sync=')?location.hash:'';
   const o=d&&OPENINGS.find(x=>x.id===d.o);
   if(o&&o.lines[d.li]){S.o=o;S.li=d.li;S.mode=d.mode;S.side=d.side;S.flip=d.side==='b';S.rev=d.rev||null;begin(d.h||[]);S.miss=d.miss||0;draw()}
   else open(byHash()||OPENINGS[0],0,'learn');
+  if(sync){try{history.replaceState(null,'',sync)}catch(e){}fromLink()}
   requestAnimationFrame(()=>window.boardReady?.());
 };
 hot?.ready?hot.ready(start):start(hot?.data);

@@ -205,7 +205,7 @@ h1,h2,h3,p{margin:0}[hidden]{display:none!important}
  <div class="seg" id="sidef" role="group" aria-label="Filter by side"><button data-v="" aria-pressed="true">All</button><button data-v="w" aria-pressed="false">White</button><button data-v="b" aria-pressed="false">Black</button></div>
  <select id="pf" aria-label="Filter by progress"><option value="">Any progress</option><option value="1">New</option><option value="2">Learning</option><option value="3">Learned</option><option value="4">Mastered</option></select>
  <nav id="list"></nav>
- <div class="ft"><button id="bkup">Backup</button><button id="ins" hidden>Install app</button></div>
+ <div class="ft"><button id="bkup">Sync and backup</button><button id="ins" hidden>Install app</button></div>
 </aside>
 <style>
 #mid{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;padding:12px 16px;container-type:size}
@@ -326,13 +326,26 @@ dialog :focus-visible{outline-color:#0f2f30}
 #btx{width:100%;height:84px;margin:8px 0;border:1px solid #8fb0a4;border-radius:8px;padding:8px 10px;background:#fff;color:#0f2f30;font:14px/1.4 ui-monospace,monospace;resize:vertical}
 #bmsg{background:#dcead9;border-radius:8px;padding:9px 12px;margin-top:12px}#bmsg.bad{background:#ffd9d1}dialog .end{margin-top:18px;width:100%}dialog ol{padding-left:22px}
 </style>
-<dialog id="dlg" aria-labelledby="dt"><h2 id="dt">Back up your progress</h2>
+<style>
+#qrw{display:grid;grid-template-columns:200px minmax(0,1fr);gap:16px;align-items:center;margin-top:14px}#qr svg{display:block;width:100%;border-radius:10px;border:1px solid #c6d6c8}#qrw .rw{margin-top:12px}
+#camw{margin-top:12px;border-radius:10px;overflow:hidden;background:#0f2f30}#vid{display:block;width:100%;max-height:300px;object-fit:cover}
+#dmore{margin-top:18px;border-top:1px solid #c6d6c8;padding-top:6px}#dmore summary{min-height:44px;display:flex;align-items:center;gap:8px;font-weight:500;cursor:pointer;list-style:none}#dmore summary::-webkit-details-marker{display:none}#dmore summary::before{content:"";width:8px;height:8px;border:solid currentColor;border-width:0 2.500px 2.500px 0;transform:rotate(-45deg)}#dmore[open] summary::before{transform:rotate(45deg)}#dmore h3:first-of-type{margin-top:4px}
+@media(max-width:460px){#qrw{grid-template-columns:minmax(0,1fr)}#qr{max-width:270px;width:100%;margin:auto}}
+</style>
+<dialog id="dlg" aria-labelledby="dt"><h2 id="dt">Sync your progress</h2>
  <p id="bmsg" role="status"></p>
- <h3>Export</h3><div class="rw"><button id="bdl" class="go">Download file</button><button id="bcp">Copy as text</button></div>
- <h3>Import</h3><p>Merges with what you have here, keeping whichever is further along.</p>
+ <div id="qrw"><div id="qr"></div><div><h3 style="margin-top:0">Send from here</h3><p>Scan this with your phone’s camera. It opens the app and adds this progress.</p><div class="rw"><button id="qcp">Copy as a link</button></div></div></div>
+ <p id="qr0" hidden>Learn a line and your QR code will appear here.</p>
+ <h3>Bring progress here</h3><p>Scan the code shown on your other device. The two are combined, keeping whichever is further along.</p>
+ <div class="rw" style="margin-top:10px"><button id="qsc" class="go">Scan a code</button><label class="fl">Use a photo<input type="file" id="qph" accept="image/*"></label></div>
+ <div id="camw" hidden><video id="vid" playsinline muted></video></div>
+ <details id="dmore"><summary>Use a file or text instead</summary>
+ <h3>Export</h3><div class="rw"><button id="bdl">Download file</button><button id="bcp">Copy as text</button></div>
+ <h3>Import</h3>
  <textarea id="btx" aria-label="Paste a backup" placeholder="Paste a backup here" spellcheck="false"></textarea>
- <div class="rw"><button id="bim">Import text</button><label class="fl">Choose a file<input type="file" id="bfi" accept=".json,application/json"></label></div>
+ <div class="rw"><button id="bim">Import text</button><label class="fl">Choose a file<input type="file" id="bfi" accept=".json,application/json"></label></div></details>
  <button id="bcl" class="end">Done</button></dialog>
+<dialog id="sdl" aria-labelledby="sh"><h2 id="sh">Add this progress?</h2><p id="stx"></p><div class="rw" style="margin-top:18px"><button id="sok" class="go">Add progress</button><button id="sno">Not now</button></div></dialog>
 <style>#ths{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin-top:14px}#ths button{padding:8px;display:grid;gap:6px;justify-items:center;background:none}#ths button:hover{background:#dfe8da}#ths [aria-pressed=true]{background:#0f2f30!important;color:#f3f7ee}
 #ths i{width:100%;max-width:110px;aspect-ratio:1;border-radius:6px;display:grid;place-items:center}#ths svg{width:62%}</style>
 <dialog id="thd" aria-labelledby="tt"><h2 id="tt">Board colours</h2><div id="ths"></div><button id="thc" class="end">Done</button></dialog>
@@ -341,6 +354,7 @@ dialog :focus-visible{outline-color:#0f2f30}
 <p id="vtip">These voices come from your device, most natural first. On a Mac you can download better ones, marked Premium or Enhanced, in the Spoken Content section of Accessibility settings. Microsoft Edge has natural voices built in.</p><div class="rw"><button id="vtry">Hear a sample</button><button id="vcl" class="go">Done</button></div></dialog>
 <dialog id="idl" aria-labelledby="it"><h2 id="it">Install on iPhone or iPad</h2><ol><li>Open this page in Safari and tap Share.</li><li>Choose Add to Home Screen.</li><li>Tap Add.</li></ol><p>Progress in the installed app may be kept separately, so export a backup first and import it there.</p><button id="icl" class="end">Done</button></dialog>
 <script src="chess.js"></script>
+<script src="qrcode.js"></script>
 <script src="openings.js"></script>
 <script src="app.js"></script>
 </body></html>

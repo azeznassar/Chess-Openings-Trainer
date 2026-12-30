@@ -19,7 +19,8 @@ https://azeznassar.github.io/Chess-Openings-Trainer/
 - **Random opening** button that picks one you haven't started
 - **Installable**, and works offline after the first visit
 - **Six board colours**
-- **Export and import** to back up your progress or move it to another device
+- **QR code sync** to move your progress between devices, with no account and nothing uploaded
+- **Export and import** as a file or text
 - **Move feedback** in bot games: inaccuracies, mistakes and blunders, plus an evaluation bar
 - Drag or click to move, take back, flip the board, step through moves, and search the opening list
 - Works on desktop and mobile, with progress saved in your browser
@@ -73,7 +74,14 @@ Mastered lines come back for review after 1, 3, 7, 14, 30 and then 60 days. A cl
 
 If you practise two or more days in a row, a flame under the progress bar shows your streak.
 
-Progress is stored in the browser's local storage. Use **Backup** under the openings list to export it and import it on another device. Importing merges the two, keeping whichever is further along for each line.
+Progress is stored in the browser's local storage. To move it to another device, choose **Sync and backup** under the openings list:
+
+- **To a phone:** scan the QR code with the phone's camera. It opens the app with your progress packed into the link.
+- **To a computer, or an app installed on an iPhone:** choose **Scan a code** there and point the camera at the code on the other device.
+
+![Syncing progress with a QR code](screenshots/sync.png)
+
+The two are combined, keeping whichever is further along for each line. The progress travels inside the code itself, so nothing is sent to a server. You can also export it as a file or text.
 
 ## Install it as an app
 
@@ -89,6 +97,7 @@ Progress is stored in the browser's local storage. Use **Backup** under the open
 | `openings.js` | The opening book and coaching notes |
 | `stockfish.js` | Chess engine, run in a web worker |
 | `chess.js` | Chess rules and move validation |
+| `qrcode.js`, `jsqr.js` | Create and read QR codes |
 | `sw.js` | Service worker that makes the app work offline |
 | `manifest.webmanifest` | App name, colours and icons for installing |
 | `icons/`, `fonts/` | App icons and the bundled Rubik font |
@@ -120,6 +129,7 @@ Nf3|Why you play this one.`},
 - Engine: [stockfish.js](https://github.com/niklasf/stockfish.js) (Stockfish 10), GPL-3.0
 - Rules and move validation: [chess.js](https://github.com/jhlywa/chess.js) 0.10.3, BSD-2-Clause
 - Chess pieces and app icon: [Cburnett and Rfc1394](https://commons.wikimedia.org/wiki/Category:SVG_chess_pieces/Standard), CC BY-SA 3.0, via [cm-chessboard](https://github.com/shaack/cm-chessboard)
+- QR codes: [qrcode-generator](https://github.com/kazuhikoarase/qrcode-generator) (MIT) and [jsQR](https://github.com/cozmo/jsQR) (Apache-2.0)
 - Font: [Rubik](https://fonts.google.com/specimen/Rubik), SIL Open Font License
 
 This is an independent project and is not affiliated with any chess site.
