@@ -14,13 +14,13 @@ for(const o of OPENINGS){
   o.lines.forEach((l,li)=>{
     l.mv=[...(l.at?main.slice(0,l.at):[]),...parse(l.m)]; l.id=o.id+'/'+l.n;
     const g=new Chess();
-    for(const m of l.mv){const k=pkey(g.fen()),r=g.move(m.san);m.from=r.from;m.to=r.to;(o.book[k]=o.book[k]||[]).push({...m,li})}
+    for(const m of l.mv){const k=pkey(g.fen()),r=g.move(m.san);m.k=k;m.c=r.color;m.from=r.from;m.to=r.to;(o.book[k]=o.book[k]||[]).push({...m,li})}
   });
 }
 // Every opening merged into one book, keyed by position, for the explorer.
 const ALL={};
-for(const o of OPENINGS)o.lines.forEach((l,li)=>{const g=new Chess();for(const m of l.mv){const k=pkey(g.fen()),e=ALL[k]=ALL[k]||{};
-  const x=e[m.san]=e[m.san]||{san:m.san,note:'',n:0,os:new Map()};x.n++;if(!x.note||o.side===g.turn()&&m.note)x.note=m.note||x.note;if(!x.os.has(o))x.os.set(o,li);g.move(m.san)}});
+for(const o of OPENINGS)o.lines.forEach((l,li)=>{for(const m of l.mv){const e=ALL[m.k]=ALL[m.k]||{};
+  const x=e[m.san]=e[m.san]||{san:m.san,note:'',n:0,os:new Map()};x.n++;if(!x.note||o.side===m.c&&m.note)x.note=m.note||x.note;if(!x.os.has(o))x.os.set(o,li)}});
 const BOTS=[['Pebble · beginner',0,1,.35],['Nettle · casual',0,3,.1],['Magpie · improving',4,5,0],['Harrier · club',9,8,0],['Kea · strong',15,11,0],['Taniwha · full strength',20,16,0]];
 
 // ---------- saved progress (this browser only) ----------
@@ -275,7 +275,7 @@ function coach(){
     const next=p.m?` Back for review ${when(p.due)}.`:'';
     h=`<div class="win">${badge(w.open||(d&&S.miss?1:lineStage(L())),.6)}<h3>${ttl}</h3></div>${lastM&&lastM.note&&!w.open?`<p><b>${esc(lastM.san)}</b> ${esc(lastM.note)}</p>`:''}
     <p>${w.open?(w.open>2?`Every variation drilled with no misses.${next}`:'Every variation learned. Drill them with no misses to master it.'):d?(S.miss?`${S.miss} ${S.miss===1?'miss':'misses'}. ${p.m?next:'A run with no misses masters this line.'}`:`No misses.${next}`):`${t.l} of ${t.n} variations learned. Drill it with no misses to master it.`}</p>
-    ${w.day&&streak()>1?`<p class="o">That is ${streak()} days in a row.</p>`:''}<div class="acts">${rv?(rv.length?B('review',`Next review (${rv.length} left)`,1):B('lib','Reviews done. Pick an opening',1)):d?(S.miss?B('re','Drill again',1):more?B('next','Next variation',1):''):B('drill','Drill it',1)}${rv&&S.miss?B('re','Drill again'):''}${end||rv?'':B('on','Play on from here')}${!d&&more?B('next','Next variation'):''}</div>`;
+    ${w.day&&streak()>1?`<p class="stk">${FLAME}<span>${streak()} days in a row</span></p>`:''}<div class="acts">${rv?(rv.length?B('review',`Next review (${rv.length} left)`,1):B('lib','Reviews done. Pick an opening',1)):d?(S.miss?B('re','Drill again',1):more?B('next','Next variation',1):''):B('drill','Drill it',1)}${rv&&S.miss?B('re','Drill again'):''}${end||rv?'':B('on','Play on from here')}${!d&&more?B('next','Next variation'):''}</div>`;
   }else{
     const o=lastM&&lastM.color!==S.side?lastM:null;
     if(S.msg){no=true;h=`<h3>${esc(S.msg.t)}</h3><p>${esc(S.msg.p)}</p>`;if(S.mode==='play')h+=`<div class="acts">${B('undo','Take back',1)}${B('ok','Play on')}</div>`}
@@ -341,7 +341,8 @@ function list(){
   const grp=(t,s)=>{const a=OPENINGS.filter(o=>o.side===s&&hit(o));return a.length?`<h2>${t}</h2>${a.map(it).join('')}`:''};
   const top=$('list').scrollTop;$('list').innerHTML=grp('Play as White','w')+grp('Play as Black','b')||'<p id="none">Nothing here yet. Try another search or progress filter.</p>';summary();$('list').scrollTop=top;
 }
-const streakRow=()=>{const n=streak();return n>1?`<p class="nx2">Practised ${n} days in a row</p>`:''}; // only shown while a streak is running
+const FLAME='<svg class="flm" viewBox="0 0 24 24" aria-hidden="true"><path d="M12.500 2c.8 4-4.800 6.300-5.600 11C6.200 17.800 8.800 22 12.200 22c3.700 0 6-2.900 6-6.200 0-2.700-1.500-4.200-2.300-6.300-.9 1-1.300 1.700-1.500 2.900C13 9.500 14.600 5.500 12.500 2z" fill="#ff8a4c"/><path d="M12.300 20.500c-1.800 0-2.900-1.300-2.900-3 0-2 1.700-2.800 2.500-4.800 1.500 1.500 3.200 2.800 3.200 4.900 0 1.700-1.100 2.900-2.800 2.900z" fill="#ffd45e"/></svg>';
+const streakRow=()=>{const n=streak();return n>1?`<p class="stk">${FLAME}<span><b>${n}</b> day streak</span></p>`:''}; // only shown while a streak is running
 function summary(){
   const a=OPENINGS.map(o=>stat(o).st),N=a.length,l=a.filter(x=>x>1).length,m=a.filter(x=>x>2).length,d=dueLines().length,ms=OPENINGS.flatMap(o=>o.lines).map(P).filter(p=>p.m);
   $('tot').innerHTML=`<p><b>${l} of ${N}</b> learned${m?`, <b>${m}</b> mastered`:''}</p><div class="tb" role="img" aria-label="${l} of ${N} learned, ${m} mastered"><i style="width:${m/N*100}%;background:var(--next)"></i><i style="width:${(l-m)/N*100}%;background:#63cfa6"></i></div>`+streakRow()+
@@ -474,7 +475,8 @@ sndUI();voiceUI();
 // ---------- board colours: light, dark, letters on light, last move on light, last move on dark ----------
 const THEMES={lagoon:['Lagoon','#edf1df','#5a9a8b','#3b776a','#cfe0a8','#8fb86f'],walnut:['Walnut','#f0dfc4','#a06d4a','#8a5836','#dfdc92','#b3a650'],harbour:['Harbour','#e6ecf3','#5d81a8','#3f6289','#c6e2b8','#86b48c'],
   plum:['Plum','#f0e6f0','#8d6a97','#6f4c7a','#cfe2b6','#9db183'],coral:['Coral','#fbe9e0','#c9705c','#a64f3c','#dfe0a0','#b9ad5e'],graphite:['Graphite','#e9e9e6','#7b8486','#565f61','#cfe0a8','#9ab37c']};
-function paint(){if(!THEMES[set.theme])set.theme='lagoon';const v=THEMES[set.theme];['lt','dk','cl','ll','ld'].forEach((k,i)=>document.documentElement.style.setProperty('--'+k,v[i+1]));
+function paint(){if(!THEMES[set.theme])set.theme='lagoon';const v=THEMES[set.theme];try{localStorage.setItem('bookmove-board',JSON.stringify([v[1],v[2]]))}catch(e){} // so the loader matches
+  ['lt','dk','cl','ll','ld'].forEach((k,i)=>document.documentElement.style.setProperty('--'+k,v[i+1]));
   for(const b of $('ths').children)b.setAttribute('aria-pressed',b.dataset.t===set.theme)}
 $('ths').innerHTML=Object.entries(THEMES).map(([k,v])=>`<button data-t="${k}"><i style="background:repeating-conic-gradient(${v[2]} 0 25%,${v[1]} 0 50%) 0 0/50% 50%">${pic('wn')}</i>${v[0]}</button>`).join('');
 $('ths').onclick=e=>{const b=e.target.closest('button');if(b){set.theme=b.dataset.t;save();paint()}};
@@ -534,6 +536,7 @@ const start=d=>{
   const o=d&&OPENINGS.find(x=>x.id===d.o);
   if(o&&o.lines[d.li]){S.o=o;S.li=d.li;S.mode=d.mode;S.side=d.side;S.flip=d.side==='b';S.rev=d.rev||null;begin(d.h||[]);S.miss=d.miss||0;draw()}
   else open(byHash()||OPENINGS[0],0,'learn');
+  requestAnimationFrame(()=>window.boardReady?.());
 };
 hot?.ready?hot.ready(start):start(hot?.data);
 }

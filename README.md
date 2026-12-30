@@ -71,7 +71,7 @@ Pick from six board colours with the palette button under the board.
 
 Mastered lines come back for review after 1, 3, 7, 14, 30 and then 60 days. A clean run on or after the review day moves a line to the next gap, and a miss brings it back tomorrow.
 
-If you practise two or more days in a row, a small note under the progress bar keeps count.
+If you practise two or more days in a row, a flame under the progress bar shows your streak.
 
 Progress is stored in the browser's local storage. Use **Backup** under the openings list to export it and import it on another device. Importing merges the two, keeping whichever is further along for each line.
 
