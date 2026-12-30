@@ -18,7 +18,6 @@ https://azeznassar.github.io/Chess-Openings-Trainer/
 - **Spoken coaching** that reads the notes aloud, with a choice of voice and speed
 - **Random opening** button that picks one you haven't started
 - **Installable**, and works offline after the first visit
-- **Practice streak** with the last seven days at a glance
 - **Six board colours**
 - **Export and import** to back up your progress or move it to another device
 - **Move feedback** in bot games: inaccuracies, mistakes and blunders, plus an evaluation bar
@@ -53,7 +52,7 @@ Play any move to see which openings it leads to, or click through the tree of th
 
 ### Board colours
 
-Pick from six board colours with the **Board** button.
+Pick from six board colours with the palette button under the board.
 
 ![Choosing a board colour](screenshots/board-colours.png)
 
@@ -72,7 +71,7 @@ Pick from six board colours with the **Board** button.
 
 Mastered lines come back for review after 1, 3, 7, 14, 30 and then 60 days. A clean run on or after the review day moves a line to the next gap, and a miss brings it back tomorrow.
 
-Finishing a line, playing ten moves against the bot or finishing a bot game counts as a day of practice for your streak.
+If you practise two or more days in a row, a small note under the progress bar keeps count.
 
 Progress is stored in the browser's local storage. Use **Backup** under the openings list to export it and import it on another device. Importing merges the two, keeping whichever is further along for each line.
 

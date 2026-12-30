@@ -1,5 +1,5 @@
 // Keeps a copy of the app so it opens offline. Fresh files are used whenever there is a connection.
-const CACHE = 'chess-openings-v3';
+const CACHE = 'chess-openings-v6';
 const FILES = ['./', 'index.html', 'app.js', 'openings.js', 'chess.js', 'stockfish.js', 'manifest.webmanifest',
   'fonts/rubik.woff2', 'icons/icon-192.png', 'icons/icon-512.png'];
 const FIXED = /stockfish\.js$|\.woff2$|\.png$/; // rarely change, so serve from the cache first

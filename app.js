@@ -41,8 +41,7 @@ const TICK='<path d="M7 12.500l3.500 3.500L17 9" fill="none" stroke="#0f2f30" st
 const badge=(st,f=.3)=>`<svg class="bdg" viewBox="0 0 24 24" aria-hidden="true">${st>1?`<circle cx="12" cy="12" r="11" fill="${st>2?'#ffc93c':'#63cfa6'}"/>${TICK}`:`<circle cx="12" cy="12" r="9" fill="none" stroke="currentColor" stroke-width="2.500" opacity=".35"/>${st?`<circle cx="12" cy="12" r="9" fill="none" stroke="#3fae86" stroke-width="3.500" pathLength="100" stroke-dasharray="${Math.max(12,f*100)} 100" transform="rotate(-90 12 12)"/>`:''}`}</svg>`;
 // Practice days are local day numbers. Finishing a line, ten moves against the bot, or a finished bot game counts.
 db.days=Array.isArray(db.days)?db.days.filter(Number.isInteger):[];
-function streak(){const s=new Set(db.days),run=d=>{let n=0;while(s.has(d-n))n++;return n},t=day();
-  return{now:run(s.has(t)?t:t-1),today:s.has(t),best:db.days.reduce((b,d)=>s.has(d+1)?b:Math.max(b,run(d)),0)}}
+function streak(){const s=new Set(db.days),t=day();let d=s.has(t)?t:t-1,n=0;while(s.has(d-n))n++;return n}
 function practise(){const t=day();if(db.days.includes(t))return false;db.days.push(t);db.days=db.days.slice(-1000);save();return true}
 const save=()=>{db.set=set;try{localStorage.setItem('bookmove1',JSON.stringify(db))}catch(e){}};
 
@@ -276,7 +275,7 @@ function coach(){
     const next=p.m?` Back for review ${when(p.due)}.`:'';
     h=`<div class="win">${badge(w.open||(d&&S.miss?1:lineStage(L())),.6)}<h3>${ttl}</h3></div>${lastM&&lastM.note&&!w.open?`<p><b>${esc(lastM.san)}</b> ${esc(lastM.note)}</p>`:''}
     <p>${w.open?(w.open>2?`Every variation drilled with no misses.${next}`:'Every variation learned. Drill them with no misses to master it.'):d?(S.miss?`${S.miss} ${S.miss===1?'miss':'misses'}. ${p.m?next:'A run with no misses masters this line.'}`:`No misses.${next}`):`${t.l} of ${t.n} variations learned. Drill it with no misses to master it.`}</p>
-    ${w.day?`<p class="stk">${FLAME}${(k=>k.now>1?`${k.now} days in a row${k.now===k.best&&k.now>2?', your best yet':''}.`:'Day one of a new streak.')(streak())}</p>`:''}<div class="acts">${rv?(rv.length?B('review',`Next review (${rv.length} left)`,1):B('lib','Reviews done. Pick an opening',1)):d?(S.miss?B('re','Drill again',1):more?B('next','Next variation',1):''):B('drill','Drill it',1)}${rv&&S.miss?B('re','Drill again'):''}${end||rv?'':B('on','Play on from here')}${!d&&more?B('next','Next variation'):''}</div>`;
+    ${w.day&&streak()>1?`<p class="o">That is ${streak()} days in a row.</p>`:''}<div class="acts">${rv?(rv.length?B('review',`Next review (${rv.length} left)`,1):B('lib','Reviews done. Pick an opening',1)):d?(S.miss?B('re','Drill again',1):more?B('next','Next variation',1):''):B('drill','Drill it',1)}${rv&&S.miss?B('re','Drill again'):''}${end||rv?'':B('on','Play on from here')}${!d&&more?B('next','Next variation'):''}</div>`;
   }else{
     const o=lastM&&lastM.color!==S.side?lastM:null;
     if(S.msg){no=true;h=`<h3>${esc(S.msg.t)}</h3><p>${esc(S.msg.p)}</p>`;if(S.mode==='play')h+=`<div class="acts">${B('undo','Take back',1)}${B('ok','Play on')}</div>`}
@@ -321,7 +320,7 @@ function moves(){
   $('mvs').innerHTML=h;$('mvs').classList.toggle('short',S.mode==='play');if(live())$('mvs').scrollTop=1e5;
 }
 function lines(){
-  $('ln').innerHTML=S.o.lines.map((l,i)=>`<option value="${i}">${esc(l.n)}${lineStage(l)?' · '+STAGE[lineStage(l)]:''}</option>`).join('');$('ln').value=S.li;
+  $('ln').innerHTML=S.o.lines.map((l,i)=>`<option value="${i}">${esc(l.n)}${lineStage(l)?' · '+STAGE[lineStage(l)]:''}</option>`).join('');$('ln').value=S.li;$('lnw').hidden=S.o.lines.length<2;$('lnl').textContent=`Variation (${S.li+1} of ${S.o.lines.length})`;
   const t=stat(S.o),c=t.st===3?'Mastered':t.st===2?`Learned · ${t.m} of ${t.n} mastered`:t.st?`Learning · ${t.l} of ${t.n} learned`:'New · not started yet';
   $('stg').innerHTML=badge(t.st,t.f)+`<span>${c}</span>`;
 }
@@ -342,13 +341,11 @@ function list(){
   const grp=(t,s)=>{const a=OPENINGS.filter(o=>o.side===s&&hit(o));return a.length?`<h2>${t}</h2>${a.map(it).join('')}`:''};
   const top=$('list').scrollTop;$('list').innerHTML=grp('Play as White','w')+grp('Play as Black','b')||'<p id="none">Nothing here yet. Try another search or progress filter.</p>';summary();$('list').scrollTop=top;
 }
-const FLAME='<svg class="flm" viewBox="0 0 24 24" aria-hidden="true"><path d="M12.500 2c.8 4-4.800 6.300-5.600 11C6.200 17.800 8.800 22 12.200 22c3.700 0 6-2.900 6-6.200 0-2.700-1.500-4.200-2.300-6.300-.9 1-1.300 1.700-1.500 2.900C13 9.500 14.600 5.500 12.500 2z" fill="#ff8a4c"/><path d="M12.300 20.500c-1.800 0-2.900-1.300-2.900-3 0-2 1.700-2.800 2.500-4.800 1.500 1.500 3.200 2.800 3.200 4.900 0 1.700-1.100 2.900-2.800 2.900z" fill="#ffd45e"/></svg>';
-function streakRow(){const k=streak(),t=day(),s=new Set(db.days),nm=i=>new Date(Date.now()-i*864e5).toLocaleDateString('en',{weekday:'narrow'});
-  return`<div class="str">${FLAME}<p>${k.now?`<b>${k.now}</b> day streak`:'No streak yet'}</p><div class="wk" role="img" aria-label="${[6,5,4,3,2,1,0].filter(i=>s.has(t-i)).length} of the last 7 days practised. Best streak ${k.best}.">${[6,5,4,3,2,1,0].map(i=>`<i class="${s.has(t-i)?'on':''}${i?'':' td'}">${nm(i)}</i>`).join('')}</div></div>`}
+const streakRow=()=>{const n=streak();return n>1?`<p class="nx2">Practised ${n} days in a row</p>`:''}; // only shown while a streak is running
 function summary(){
   const a=OPENINGS.map(o=>stat(o).st),N=a.length,l=a.filter(x=>x>1).length,m=a.filter(x=>x>2).length,d=dueLines().length,ms=OPENINGS.flatMap(o=>o.lines).map(P).filter(p=>p.m);
   $('tot').innerHTML=`<p><b>${l} of ${N}</b> learned${m?`, <b>${m}</b> mastered`:''}</p><div class="tb" role="img" aria-label="${l} of ${N} learned, ${m} mastered"><i style="width:${m/N*100}%;background:var(--next)"></i><i style="width:${(l-m)/N*100}%;background:#63cfa6"></i></div>`+streakRow()+
-   (d?`<button class="go" id="rv">Review ${d} ${d===1?'line':'lines'} due</button>`:`<p class="nx2">${ms.length?`No reviews today. Next one ${when(Math.min(...ms.map(p=>p.due)))}.`:'Master a line in Drill and it will come back here for review.'}</p>`);
+   (d?`<button class="go" id="rv">Review ${d} ${d===1?'line':'lines'} due</button>`:`<p class="nx2">${ms.length?`No reviews today. Next one ${when(Math.min(...ms.map(p=>p.due)))}.`:'Drill a line with no misses, then quiz yourself on it again later.'}</p>`);
 }
 function promo(from,to){
   const p=$('promo');p.innerHTML='qrbn'.split('').map(t=>`<button data-p="${t}" aria-label="${PN[t]}">${pic(me()+t)}</button>`).join('');p.hidden=false;p.firstChild.focus();
