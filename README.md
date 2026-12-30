@@ -2,6 +2,8 @@
 
 A chess trainer that runs in the browser. Pick an opening, follow the highlighted next move, drill it from memory, then play it against a bot.
 
+https://azeznassar.github.io/Chess-Openings-Trainer/
+
 ![Learning the London System with the next move highlighted](screenshots/learn.png)
 
 ## Features
@@ -37,26 +39,6 @@ Play the opening in a real game. The bot can follow the book or sometimes surpri
 ### On a phone
 
 <img src="screenshots/mobile.png" alt="The trainer on a phone" width="300">
-
-## Run it locally
-
-There is no build step and nothing to install. Serve the folder with any static server:
-
-```bash
-python3 -m http.server 8000
-```
-
-Then open <http://localhost:8000>.
-
-Use a server rather than opening `index.html` directly, because browsers restrict web workers on `file://` pages and the chess engine runs in one. An internet connection is needed for chess.js and the Rubik font, which load from CDNs.
-
-## Host it on GitHub Pages
-
-1. Push these files to a repository.
-2. Go to **Settings → Pages**.
-3. Choose **Deploy from a branch**, then pick `main` and `/ (root)`.
-
-You can link straight to an opening with its id, for example `/#london` or `/#cow`.
 
 ## Project structure
 
