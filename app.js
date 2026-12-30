@@ -26,7 +26,7 @@ const BOTS=[['Pebble · beginner',0,1,.35],['Nettle · casual',0,3,.1],['Magpie 
 // ---------- saved progress (this browser only) ----------
 let db={prog:{},set:{}};
 try{const d=JSON.parse(localStorage.getItem('bookmove1'));if(d&&d.prog)db=d}catch(e){}
-const set=Object.assign({lvl:1,sty:'book',show:true,evs:true,snd:true,voice:false,cv:'buttery',bv:'',rate:1,theme:'lagoon'},db.set);
+const set=Object.assign({lvl:1,sty:'book',show:true,evs:true,snd:true,voice:false,cv:'buttery',bv:'',rate:1,tree:true,theme:'lagoon'},db.set);
 // Per line: s started, l learned, m mastered, n review step, due local day number of the next review.
 const GAP=[1,3,7,14,30,60], day=()=>Math.floor((Date.now()-new Date().getTimezoneOffset()*6e4)/864e5);
 for(const p of Object.values(db.prog))if(p.m){p.l=1;if(p.due==null){p.n=0;p.due=day()+1}} // progress saved by earlier versions
@@ -308,10 +308,11 @@ function explorer(){
         (by.size>1||!by.has('')?`<ul>${[...by].filter(([k])=>k).map(([,v])=>`<li>${node(v,d)}</li>`).join('')}</ul>`:'');
       const mv=S.o.lines[ls[0]].mv,on=at.length>d&&mv.slice(0,d+1).every((m,i)=>m.san===at[i]);
       run+=`${d%2===0?`<span>${d/2+1}.</span>`:run?'':`<span>${(d-1)/2+1}...</span>`}<button data-g="${ls[0]},${d+1}" class="${on?'on':''}" ${on&&at.length===d+1?'aria-current="true"':''}>${esc(mv[d].san)}</button>`;d++}};
-  $('tree').innerHTML=`<h3>${esc(S.o.name)} tree</h3>${node(S.o.lines.map((_,i)=>i),0)}`;
+  $('tree').innerHTML=`<button class="tg" id="tgl" aria-expanded="${!!set.tree}"><span>${esc(S.o.name)} tree</span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></button>${set.tree?node(S.o.lines.map((_,i)=>i),0):''}`;
 }
 $('next').onclick=e=>{const b=e.target.closest('button');if(b){S.redo=[];push(b.dataset.m);draw()}};
 $('tree').onclick=e=>{const b=e.target.closest('button');if(!b)return;
+  if(b.id==='tgl'){set.tree=!set.tree;save();explorer();$('tgl').focus();return}
   if(b.dataset.l)return open(S.o,+b.dataset.l,'learn');
   const[i,n]=b.dataset.g.split(',').map(Number),all=S.o.lines[i].mv.map(m=>m.san);S.li=i;begin(all.slice(0,n));S.redo=all.slice(n);draw()};
 function moves(){
